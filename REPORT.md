@@ -120,3 +120,4 @@ The line counts estimate deletions, including code moved to another file. Record
 - **Align · `seroval`.** Refreshed the recorded versions to 1.6.12 and 1.8.5. Both include the security fixes and stay within the ranges the app's libraries already accept.
 - **Align · Vite+.** Updated to 1.9.0 with its migration command. The production library audit now reports zero notices, including the previous `ws` notice.
 - **Align · Wrangler.** Updated `wrangler@4.171.0`. Frozen install, code checks, tests, and build passed locally.
+- **Align · pnpm.** Updated to 12.26.0 and kept the skill-link ignore list it generates. Frozen install, code checks, tests, and build passed locally.
