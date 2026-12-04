@@ -61,7 +61,7 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "void": "^1.2.1",
-    "wrangler": "^4.152.0"
+    "wrangler": "^4.171.0"
   },
   "packageManager": "pnpm@12.15.0"
 }
