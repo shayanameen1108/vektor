@@ -1,25 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
-import { getSession } from "@/lib/server-auth";
-
-type GuardSession = {
-  user: {
-    id: string;
-    email: string;
-    name?: string | null;
-    role?: "admin" | "user" | null;
-    referralCode?: string | null;
-  };
-  session: {
-    id: string;
-    impersonatedBy?: string | null;
-  };
-} | null;
+import { getSession, type AppSession } from "@/lib/server-auth";
 
 /** Same-origin RPC: reads the better-auth session for the current request. */
 export const getCurrentSession = createServerFn({ method: "GET" }).handler(
-  async (): Promise<GuardSession> => {
+  async (): Promise<AppSession> => {
     const session = await getSession(getRequest());
     if (!session?.user) return null;
     return {

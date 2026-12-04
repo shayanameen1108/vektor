@@ -4,11 +4,12 @@
  * atomic payment SQL and the referral-reward handoff behind `confirmEft`.
  */
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db";
 import { eftPayments, type EftPaymentRow } from "@/db/schema/eft";
 import { rolloverCapForCycleCredits } from "@/lib/eft";
+import { deleteQuietly } from "@/lib/r2-response";
 import { TIER_REWARDS, maybeRewardReferrerOnPaidEft } from "@/lib/referral";
 
 export type ConfirmEftResult =
@@ -242,5 +243,109 @@ export async function rejectEft(
   const updated = (
     await db.select().from(eftPayments).where(eq(eftPayments.id, input.paymentId))
   )[0]!;
+  return { ok: true, payment: updated };
+}
+
+export type UploadEftProofResult =
+  | { ok: true; payment: EftPaymentRow }
+  | { ok: false; status: 400 | 409 | 500; detail: string };
+
+/**
+ * Store an EFT proof file in R2 and atomically transition the payment to
+ * `pending_review`. Any DB throw or lost optimistic-concurrency race deletes
+ * the newly uploaded R2 object so failed writes never leave orphans behind.
+ */
+export async function uploadEftProof(
+  db: Database,
+  bucket: {
+    put(
+      key: string,
+      value: Uint8Array,
+      options?: { httpMetadata?: { contentType?: string } },
+    ): Promise<unknown>;
+    delete(key: string): Promise<unknown>;
+  },
+  input: {
+    payment: EftPaymentRow;
+    userId: string;
+    bytes: Uint8Array;
+    contentType: string;
+    fileName: string;
+  },
+): Promise<UploadEftProofResult> {
+  const { payment, userId, bytes, contentType, fileName } = input;
+  // Proof can be submitted initially or replaced after an admin rejection.
+  // Once review begins, the reviewed object must stay immutable.
+  if (payment.status !== "awaiting_proof" && payment.status !== "rejected") {
+    return {
+      ok: false,
+      status: 400,
+      detail: `Cannot upload proof for a ${payment.status} payment`,
+    };
+  }
+
+  const storageKey = `eft/${payment.id}/proof/${crypto.randomUUID()}`;
+  try {
+    await bucket.put(storageKey, bytes, { httpMetadata: { contentType } });
+  } catch (error) {
+    console.error({
+      what: "eft_proof_r2_put_failed",
+      paymentId: payment.id,
+      key: storageKey,
+      error,
+    });
+    return { ok: false, status: 500, detail: "File storage failed" };
+  }
+
+  const now = new Date();
+  let updated: EftPaymentRow | undefined;
+  try {
+    const changed = await db
+      .update(eftPayments)
+      .set({
+        proofPath: storageKey,
+        proofContentType: contentType,
+        proofFilename: fileName,
+        status: "pending_review",
+        rejectReason: null,
+        rejectedAt: null,
+        rejectedBy: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(eftPayments.id, payment.id),
+          eq(eftPayments.userId, userId),
+          inArray(eftPayments.status, ["awaiting_proof", "rejected"]),
+          isNull(eftPayments.processingToken),
+          payment.proofPath
+            ? eq(eftPayments.proofPath, payment.proofPath)
+            : isNull(eftPayments.proofPath),
+        ),
+      )
+      .returning();
+    updated = changed[0];
+  } catch (error) {
+    await deleteQuietly(bucket, storageKey, "EFT proof");
+    console.error({
+      what: "eft_proof_db_update_failed",
+      paymentId: payment.id,
+      key: storageKey,
+      error,
+    });
+    return { ok: false, status: 500, detail: "Payment proof could not be saved" };
+  }
+
+  if (!updated) {
+    await deleteQuietly(bucket, storageKey, "EFT proof");
+    return {
+      ok: false,
+      status: 409,
+      detail: "Payment state changed; refresh and try again",
+    };
+  }
+  if (payment.proofPath && payment.proofPath !== storageKey) {
+    await deleteQuietly(bucket, payment.proofPath, "EFT proof");
+  }
   return { ok: true, payment: updated };
 }

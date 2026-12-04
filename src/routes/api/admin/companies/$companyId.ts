@@ -9,9 +9,8 @@ import { companies } from "@/db/schema/company";
 import { companyCredits } from "@/db/schema/credits";
 import { eftPayments } from "@/db/schema/eft";
 import { tenders } from "@/db/schema/tender";
-import { deleteQuietly } from "@/lib/r2-response";
+import { deleteCompanyCascade } from "@/lib/companies.server";
 import { requireAdmin } from "@/lib/server-auth";
-import { returnableDocKeys } from "@/lib/tender-returnables";
 
 export const Route = createFileRoute("/api/admin/companies/$companyId")({
   server: {
@@ -110,46 +109,14 @@ export const Route = createFileRoute("/api/admin/companies/$companyId")({
         const adminCheck = await requireAdmin(request);
         if (adminCheck instanceof Response) return adminCheck;
 
-        const companyId = params.companyId;
-        const db = createDb(env.DB);
-
-        // Capture object keys before the DB cascade removes their rows.
-        const docs = await db
-          .select({ storageKey: complianceDocuments.storageKey })
-          .from(complianceDocuments)
-          .where(eq(complianceDocuments.companyId, companyId));
-        const tenderKeys = await db
-          .select({
-            pdfStorageKey: tenders.pdfStorageKey,
-            returnableStatus: tenders.returnableStatus,
-          })
-          .from(tenders)
-          .where(eq(tenders.companyId, companyId));
-        const proofs = await db
-          .select({ proofPath: eftPayments.proofPath })
-          .from(eftPayments)
-          .where(eq(eftPayments.companyId, companyId));
-        const keys = [
-          ...docs.map((d) => d.storageKey),
-          ...tenderKeys.flatMap((t) => [t.pdfStorageKey, ...returnableDocKeys(t.returnableStatus)]),
-          ...proofs.map((p) => p.proofPath),
-        ].filter((k): k is string => Boolean(k));
-
-        // documents/tenders/credits/sent_reminders cascade via FK.
-        const deleted = await db.delete(companies).where(eq(companies.id, companyId)).returning({
-          id: companies.id,
-        });
-        if (deleted.length === 0) {
-          return Response.json({ detail: "Company not found" }, { status: 404 });
+        const outcome = await deleteCompanyCascade(createDb(env.DB), env.STORAGE, params.companyId);
+        if (!outcome.ok) {
+          return Response.json({ detail: outcome.detail }, { status: outcome.status });
         }
-        await Promise.all(
-          keys.map((key) => deleteQuietly(env.STORAGE, key, "company cascade object")),
-        );
-
         return Response.json({
           status: "deleted",
-          id: companyId,
-          cascaded: { documents: docs.length, tenders: tenderKeys.length },
+          id: outcome.id,
+          cascaded: outcome.cascaded,
         });
       },
     },
