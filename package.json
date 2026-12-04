@@ -5,6 +5,7 @@
   "sideEffects": false,
   "scripts": {
     "dev": "vp run db:migrate:local && vp dev --host 127.0.0.1",
+    "ready": "vp check && vp run check:tokens && vp run test:tooling && vp test run && vp run test:smoke",
     "build": "vp build",
     "preview": "vp preview",
     "deploy": "void deploy --platform cloudflare",
