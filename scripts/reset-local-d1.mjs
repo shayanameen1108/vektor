@@ -36,6 +36,7 @@ execFileSync(
     ".void-wrangler.jsonc",
     "--persist-to",
     ".void",
+    "-y",
   ],
   {
     cwd: root,

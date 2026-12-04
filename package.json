@@ -8,16 +8,15 @@
     "ready": "vp check && vp run check:tokens && vp run test:tooling && vp test run && vp run test:smoke",
     "build": "vp build",
     "preview": "vp preview",
-    "deploy": "void deploy --platform cloudflare",
     "prepare": "vp config",
     "postinstall": "void prepare",
     "preflight": "node scripts/ensure-dev-vars.mjs",
     "reset:d1": "node scripts/reset-local-d1.mjs",
     "seed:admin": "node scripts/seed-admin.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --local -c .void-wrangler.jsonc --persist-to .void",
+    "db:migrate:local": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --local -c .void-wrangler.jsonc --persist-to .void -y",
     "db:migrate:remote": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --remote -c .void-wrangler.jsonc",
-    "clean": "rm -rf .tanstack .wrangler .void/v3 .vite .vitest coverage dist node_modules/.vite playwright-report playwright/.cache blob-report test-results",
+    "clean": "rm -rf .cloudflare .tanstack .wrangler .void/v3 .vite .vitest coverage dist node_modules/.vite playwright-report playwright/.cache blob-report test-results",
     "test:smoke": "vp run preflight && vp run reset:d1 && vp build && playwright test",
     "test:tooling": "node --test scripts/ensure-void-wrangler.test.mjs"
   },
@@ -60,8 +59,8 @@
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "void": "^1.2.1",
-    "wrangler": "^4.152.0"
+    "void": "catalog:",
+    "wrangler": "^4.170.0"
   },
   "devEngines": {
     "packageManager": {

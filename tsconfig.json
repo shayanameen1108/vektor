@@ -1,17 +1,18 @@
 {
   "extends": "./.void/tsconfig.json",
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "dist", ".wrangler", ".tanstack"],
+  "exclude": ["node_modules", "dist", ".cloudflare", ".wrangler", ".tanstack"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",
     "isolatedModules": true,
+    "verbatimModuleSyntax": true,
     "module": "ESNext",
     "paths": {
       "@/*": ["./src/*"]
     },
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "node", "void/env"],
+    "types": ["vite-plus/client", "node", "void/env"],
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,

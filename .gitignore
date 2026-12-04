@@ -18,6 +18,7 @@ dist
 .dev.vars.*
 
 # Framework and tool output
+.cloudflare
 .tanstack
 .wrangler
 .vite
