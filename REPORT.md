@@ -118,3 +118,4 @@ The line counts estimate deletions, including code moved to another file. Record
 - **Changes so far.** Fixed the link to the check commands in `AGENTS.md`. The assessment and this instruction fix changed no app code or libraries.
 
 - **Align · `seroval`.** Refreshed the recorded versions to 1.6.12 and 1.8.5. Both include the security fixes and stay within the ranges the app's libraries already accept.
+- **Align · Vite+.** Updated to 1.9.0 with its migration command. The production library audit now reports zero notices, including the previous `ws` notice.
