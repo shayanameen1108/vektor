@@ -36,6 +36,7 @@ Copy [`docs/local.env.example`](docs/local.env.example) to `.env` if it is not c
 ## Commands
 
 ```sh
+vp run ready               # full CI gate
 vp check                   # format, lint, and type check (vp check --fix to fix)
 vp run check:tokens        # every colour and size is a token from src/styles.css
 vp test                    # Vitest unit tests
@@ -57,7 +58,7 @@ vp exec shadcn add button --yes
 
 Stock generated components keep upstream ARIA `role` attributes — the one a11y rule that disagrees is exempted under `src/components/ui/**` and `src/hooks/**` only; application code is still checked in full.
 
-CI ([`.github/workflows/check.yml`](.github/workflows/check.yml)) runs `vp check`, `vp run check:tokens`, `vp test run` and `vp run test:smoke` on Ubuntu for every pull request and every push to `main`. The smoke run needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`: `ai.remote: true` in `void.config.ts` starts the remote Workers AI proxy in preview even though `.env` from `docs/local.env.example` sets `ENVIRONMENT="local"`, which swaps Resend and Workers AI analysis for the local mailbox and the tender stand-in. It opens the public pages and the one chain that spends a credit, in the installed Chrome. On failure, the job uploads Playwright traces as the `playwright-traces` artifact.
+CI runs `vp run ready` on Ubuntu for every pull request and every push to `main`. The gate checks formatting, lint, types, and tokens, runs the tooling and Vitest suites, then builds and runs Playwright smoke tests. The smoke run needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to start the remote Workers AI proxy. With `ENVIRONMENT="local"`, application calls still use the local mailbox and tender stand-in. A failed smoke run uploads the Playwright traces. [Check workflow](.github/workflows/check.yml)
 
 ## Deploy
 
@@ -73,6 +74,14 @@ The job reads these from the repository's **Settings → Secrets and variables �
 `vp run deploy` also works from a laptop after `vp exec void cloudflare login` (or `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`).
 
 Void deploy validates and applies pending D1 migrations; `vp run db:migrate:remote` still applies them explicitly ahead of a deploy but is no longer the only application path. Both `db:migrate:*` scripts call `scripts/ensure-void-wrangler.mjs`, which materializes `.void-wrangler.jsonc` through Void's public `voidPlugin()` factory — synchronous, no server — and fails closed. Wrangler runs the apply because existing local and remote history lives in its `d1_migrations` table and `--persist-to .void` state; Void's own migration history (`_void_migrations`) is not a drop-in replacement.
+
+## Database backups
+
+The Backup workflow exports production D1 weekly and on manual dispatch from `main`. It reads the database ID from `void.lock.json`, encrypts the SQL with GnuPG, and retains the encrypted artifact for 84 days. [Backup workflow](.github/workflows/backup.yml)
+
+Set `CLOUDFLARE_D1_BACKUP_TOKEN` as an Actions secret using a dedicated token with D1 Edit access to the Work account. Set `D1_BACKUP_PUBLIC_KEY` as an Actions variable using the armored public key from `gpg --armor --export <fingerprint>`. Keep the corresponding private key outside GitHub.
+
+To verify or recover a Backup, download the `vektor-d1-backup` artifact and run `gpg --output vektor-db.sql --decrypt vektor-db.sql.gpg` on a machine with the private key. Verify it by importing into a separate D1 database before using it for recovery.
 
 ## Production secrets
 
