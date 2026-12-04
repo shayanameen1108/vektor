@@ -128,3 +128,4 @@ The line counts estimate deletions, including code moved to another file. Record
 - **Align · Vite React plugin.** Updated `@vitejs/plugin-react@6.3.1`. Frozen install, code checks, tests, and build passed locally.
 - **Align · Node types.** Updated `@types/node@24.19.4`. Frozen install, code checks, tests, and build passed locally.
 - **Align · Tailwind.** Updated `tailwindcss@4.3.5`, `@tailwindcss/vite@4.3.5`. Frozen install, code checks, tests, and build passed locally.
+- **Align · shadcn.** Updated `shadcn@4.24.0`. Frozen install, code checks, tests, and build passed locally.
