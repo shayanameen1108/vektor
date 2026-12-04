@@ -123,3 +123,4 @@ The line counts estimate deletions, including code moved to another file. Record
 - **Align · pnpm.** Updated to 12.26.0 and kept the skill-link ignore list it generates. Frozen install, code checks, tests, and build passed locally.
 - **Align · Wrangler release choice.** Settled on 4.170.0 and updated its Cloudflare types. The newer 4.171.0 required exceptions to pnpm's release-age rule. The final configuration uses the normal rule and passes the peer check.
 - **Align · TanStack Start and Query.** Updated `@tanstack/react-start@1.170.0`, `@tanstack/react-query@5.108.4`. Frozen install, code checks, tests, and build passed locally.
+- **Align · TanStack Devtools.** Updated `@tanstack/devtools-vite@0.8.7`, `@tanstack/react-devtools@0.10.15`, `@tanstack/react-router-devtools@1.167.4`. Frozen install, code checks, tests, and build passed locally.
