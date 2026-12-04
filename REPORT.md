@@ -126,3 +126,4 @@ The line counts estimate deletions, including code moved to another file. Record
 - **Align · TanStack Devtools.** Updated `@tanstack/devtools-vite@0.8.7`, `@tanstack/react-devtools@0.10.15`, `@tanstack/react-router-devtools@1.167.4`. Frozen install, code checks, tests, and build passed locally.
 - **Align · React types.** Updated `@types/react@19.3.3`. Frozen install, code checks, tests, and build passed locally.
 - **Align · Vite React plugin.** Updated `@vitejs/plugin-react@6.3.1`. Frozen install, code checks, tests, and build passed locally.
+- **Align · Node types.** Updated `@types/node@24.19.4`. Frozen install, code checks, tests, and build passed locally.

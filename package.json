@@ -50,7 +50,7 @@
     "@tanstack/devtools-vite": "^0.8.7",
     "@tanstack/react-devtools": "^0.10.15",
     "@tanstack/react-router-devtools": "^1.167.4",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
