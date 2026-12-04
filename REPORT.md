@@ -121,3 +121,4 @@ The line counts estimate deletions, including code moved to another file. Record
 - **Align · Vite+.** Updated to 1.9.0 with its migration command. The production library audit now reports zero notices, including the previous `ws` notice.
 - **Align · Wrangler.** Updated `wrangler@4.171.0`. Frozen install, code checks, tests, and build passed locally.
 - **Align · pnpm.** Updated to 12.26.0 and kept the skill-link ignore list it generates. Frozen install, code checks, tests, and build passed locally.
+- **Align · Wrangler release choice.** Settled on 4.170.0 and updated its Cloudflare types. The newer 4.171.0 required exceptions to pnpm's release-age rule. The final configuration uses the normal rule and passes the peer check.
