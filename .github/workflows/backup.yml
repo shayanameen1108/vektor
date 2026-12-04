@@ -2,6 +2,7 @@ name: Backup
 
 on:
   schedule:
+    # Sundays at 01:29 UTC: off the top of the hour when GitHub's scheduler is busiest.
     - cron: "29 1 * * 0"
   workflow_dispatch:
 
@@ -23,17 +24,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Export and encrypt the database
+      - name: Export and encrypt production D1
+        id: backup
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_D1_BACKUP_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
           D1_BACKUP_PUBLIC_KEY: ${{ vars.D1_BACKUP_PUBLIC_KEY }}
-        run: bash .github/scripts/backup-d1.sh "$RUNNER_TEMP/vektor-db.sql.gpg"
+        run: |
+          echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          bash .github/scripts/backup-d1.sh "$RUNNER_TEMP/backup"
 
-      # This repository is public. Upload only the encrypted export.
-      - uses: actions/upload-artifact@v7
+      # This repository is public. Upload only encrypted exports.
+      - name: Upload encrypted backup
+        if: steps.backup.outputs.count != '0'
+        uses: actions/upload-artifact@v7
         with:
-          name: vektor-d1-backup
-          path: ${{ runner.temp }}/vektor-db.sql.gpg
+          name: d1-backup-${{ steps.backup.outputs.date }}
+          path: ${{ runner.temp }}/backup/*.sql.gpg
           retention-days: 84
           if-no-files-found: error
