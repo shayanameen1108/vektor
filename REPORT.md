@@ -116,3 +116,5 @@ The line counts estimate deletions, including code moved to another file. Record
 - **GitHub.** The full check, including the browser tests, passed on the exact source commit reviewed. [GitHub check](https://github.com/shayanameen1108/vektor/actions/runs/47335731003).
 - **Local.** Formatting, code checks, type checks, design token checks for 83 files, 345 tests, five local database migrations, and the build passed. The browser tests could not start without Cloudflare credentials. A separate check also found that the configured Chrome browser was missing. [Check commands](README.md#commands), [Cloudflare binding](void.config.ts#L47-L53), [browser setup](playwright.config.ts#L23-L40).
 - **Changes so far.** Fixed the link to the check commands in `AGENTS.md`. The assessment and this instruction fix changed no app code or libraries.
+
+- **Align · `seroval`.** Refreshed the recorded versions to 1.6.12 and 1.8.5. Both include the security fixes and stay within the ranges the app's libraries already accept.
