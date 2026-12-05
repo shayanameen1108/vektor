@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
-import { desc, like, or, sql } from "drizzle-orm";
+import { desc, inArray, like, or, sql } from "drizzle-orm";
 
 import { createDb } from "@/db";
 import { user } from "@/db/schema/auth";
@@ -41,11 +41,16 @@ export const Route = createFileRoute("/api/admin/users")({
           .orderBy(desc(user.createdAt))
           .limit(ADMIN_USERS_LIMIT);
 
-        // company counts per user (single grouped query)
-        const counts = await db
-          .select({ userId: companies.userId, n: sql<number>`count(*)` })
-          .from(companies)
-          .groupBy(companies.userId);
+        // Company counts scoped to the returned user page.
+        const userIds = rows.map((u) => u.id);
+        const counts =
+          userIds.length > 0
+            ? await db
+                .select({ userId: companies.userId, n: sql<number>`count(*)` })
+                .from(companies)
+                .where(inArray(companies.userId, userIds))
+                .groupBy(companies.userId)
+            : [];
         const countByUser = new Map(counts.map((c) => [c.userId, Number(c.n)]));
 
         return Response.json(

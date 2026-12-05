@@ -8,31 +8,30 @@
     "ready": "vp check && vp run check:tokens && vp run test:tooling && vp test run && vp run test:smoke",
     "build": "vp build",
     "preview": "vp preview",
-    "deploy": "void deploy --platform cloudflare",
     "prepare": "vp config",
     "postinstall": "void prepare",
     "preflight": "node scripts/ensure-dev-vars.mjs",
     "reset:d1": "node scripts/reset-local-d1.mjs",
     "seed:admin": "node scripts/seed-admin.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --local -c .void-wrangler.jsonc --persist-to .void",
+    "db:migrate:local": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --local -c .void-wrangler.jsonc --persist-to .void -y",
     "db:migrate:remote": "node scripts/ensure-void-wrangler.mjs && wrangler d1 migrations apply DB --remote -c .void-wrangler.jsonc",
-    "clean": "rm -rf .output .nitro .vinxi .tanstack .wrangler .void/v3 .vite .vitest coverage dist dist-ssr node_modules/.vite playwright-report playwright/.cache blob-report test-results",
+    "clean": "rm -rf .cloudflare .tanstack .wrangler .void/v3 .vite .vitest coverage dist node_modules/.vite playwright-report playwright/.cache blob-report test-results",
     "test:smoke": "vp run preflight && vp run reset:d1 && vp build && playwright test",
     "test:tooling": "node --test scripts/ensure-void-wrangler.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/geist": "^5.3.0",
-    "@tanstack/react-query": "^5.104.5",
-    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-router": "1.170.46",
     "@tanstack/react-router-ssr-query": "^1.167.3",
-    "@tanstack/react-start": "^1.169.4",
+    "@tanstack/react-start": "1.170.0",
     "better-auth": "1.7.12",
     "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.0",
+    "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
-    "lucide-react": "^1.61.0",
+    "lucide-react": "^1.87.0",
     "next-themes": "^0.4.6",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
@@ -44,24 +43,33 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@playwright/test": "^1.64.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@tanstack/devtools-vite": "^0.8.5",
-    "@tanstack/react-devtools": "^0.10.13",
-    "@tanstack/react-router-devtools": "^1.167.2",
-    "@types/node": "^24.19.2",
-    "@types/react": "^19.3.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/devtools-vite": "^0.8.7",
+    "@tanstack/react-devtools": "^0.10.15",
+    "@tanstack/react-router-devtools": "^1.167.4",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "drizzle-kit": "^0.31.11",
-    "shadcn": "^4.22.1",
-    "tailwindcss": "^4.3.3",
+    "shadcn": "^4.23.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "void": "^1.2.1",
-    "wrangler": "^4.152.0"
+    "void": "catalog:",
+    "wrangler": "^4.170.0"
   },
-  "packageManager": "pnpm@12.15.0"
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.26.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": "^26.14.0"
+  }
 }

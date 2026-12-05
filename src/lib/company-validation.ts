@@ -143,6 +143,7 @@ export const statutoryInputSchema = companyInputSchema.pick({
   sars_tcs_pin: true,
 });
 
+export type CompanyInput = z.infer<typeof companyInputSchema>;
 export type CompanyPatchInput = z.infer<typeof companyPatchSchema>;
 
 /** PATCH input keys -> company table columns; councils serialize to JSON. */
