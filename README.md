@@ -10,7 +10,6 @@ Each thing is written down once:
 
 | What                        | Where                                                              |
 | --------------------------- | ------------------------------------------------------------------ |
-| Workspace standards         | `../STANDARDS.md`                                                  |
 | What the product does       | GitHub Issues, then `docs/adr/`                                    |
 | The words it uses           | `GLOSSARY.md`                                                      |
 | How code is judged          | `CODING_STANDARDS.md`                                              |
