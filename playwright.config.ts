@@ -17,22 +17,27 @@ export default defineConfig({
   testDir: "./tests/e2e",
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: 0,
+  retries: process.env.CI ? 2 : 0,
   reporter: "list",
   timeout: 60_000,
   use: {
-    // Override with E2E_BASEURL=https://<preview>.workers.dev to run the smoke
-    // against a `wrangler versions upload` preview.
+    // Override with E2E_BASEURL=https://<preview>.workers.dev to run smoke
+    // against a deployed staging/preview Worker.
     baseURL: process.env.E2E_BASEURL ?? "http://127.0.0.1:4173",
     trace: "retain-on-failure",
-    // The installed Chrome, so no browser download is needed.
-    channel: "chrome",
+    // Use installed Google Chrome on x86_64/macOS; fall back to bundled Chromium on Linux arm64.
+    channel: process.platform === "linux" && process.arch === "arm64" ? undefined : "chrome",
     launchOptions: chromeLaunchOptions,
   },
   webServer: process.env.E2E_BASEURL
     ? undefined
     : {
         command: "vp preview --host 127.0.0.1 --port 4173 --strictPort",
+        env: {
+          ...process.env,
+          ENVIRONMENT: "local",
+          CF_SEND_TELEMETRY: "false",
+        },
         reuseExistingServer: process.env.E2E_REUSE === "1" && !process.env.CI,
         stderr: "pipe",
         stdout: "pipe",

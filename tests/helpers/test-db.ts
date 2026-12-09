@@ -80,5 +80,23 @@ export function createTestDb(): Database {
     },
   } as unknown as D1Database;
   Object.defineProperty(db, "$client", { value: d1 });
+  // Match drizzle-orm/d1's atomic `db.batch([...])` so server helpers that
+  // batch writes run against real SQLite transactions in unit tests.
+  Object.defineProperty(db, "batch", {
+    value: async (queries: Array<Promise<unknown>>) => {
+      sqlite.exec("BEGIN IMMEDIATE");
+      try {
+        const results: unknown[] = [];
+        for (const query of queries) {
+          results.push(await query);
+        }
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  });
   return db;
 }

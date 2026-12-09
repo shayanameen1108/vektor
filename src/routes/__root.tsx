@@ -1,6 +1,4 @@
-import { TanStackDevtools } from "@tanstack/react-devtools";
 import type { QueryClient } from "@tanstack/react-query";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import {
   createRootRouteWithContext,
   type ErrorComponentProps,
@@ -9,7 +7,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import type { ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 
 import { HelpFab } from "@/components/help-fab";
 import { Button } from "@/components/ui/button";
@@ -56,7 +54,19 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   errorComponent: RootError,
 });
 
+const DevRouterTools = import.meta.env.DEV
+  ? lazy(() =>
+      import("@tanstack/react-router-devtools").then((mod) => ({
+        default: mod.TanStackRouterDevtools,
+      })),
+    )
+  : null;
+
 function RootDocument({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = "true";
+  }, []);
+
   return (
     <html lang="en-ZA" suppressHydrationWarning>
       <head>
@@ -75,16 +85,10 @@ function RootDocument({ children }: { children: ReactNode }) {
             <Toaster position="bottom-right" offset={{ bottom: 88, right: 24 }} />
           </TooltipProvider>
         </ThemeProvider>
-        {import.meta.env.DEV ? (
-          <TanStackDevtools
-            config={{ position: "bottom-right" }}
-            plugins={[
-              {
-                name: "TanStack Router",
-                render: <TanStackRouterDevtoolsPanel />,
-              },
-            ]}
-          />
+        {DevRouterTools ? (
+          <Suspense fallback={null}>
+            <DevRouterTools position="bottom-right" />
+          </Suspense>
         ) : null}
         <Scripts />
       </body>

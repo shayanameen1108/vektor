@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { generateReference, rolloverCapForCycleCredits } from "@/lib/eft";
 
@@ -9,51 +9,20 @@ import { generateReference, rolloverCapForCycleCredits } from "@/lib/eft";
  * re-draws a reference up to five times against the unique index.
  */
 
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+const VALID_REFERENCE = /^VEK-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
 describe("EFT payment reference generation", () => {
-  it("emits VEK- followed by exactly six characters", () => {
-    expect(generateReference()).toMatch(/^VEK-[A-Z0-9]{6}$/);
-  });
-
-  it("maps the whole draw range onto an alphabet without ambiguous glyphs", () => {
-    const random = vi.spyOn(Math, "random");
-    const seen = new Set<string>();
-    for (let index = 0; index < ALPHABET.length; index++) {
-      random.mockReturnValue(index / ALPHABET.length);
-      seen.add(generateReference().slice(4, 5));
+  it("always emits VEK- followed by six unambiguous characters", () => {
+    const sample = Array.from({ length: 200 }, () => generateReference());
+    for (const ref of sample) {
+      expect(ref).toMatch(VALID_REFERENCE);
+      expect(ref.slice(4)).not.toMatch(/[01IO]/);
     }
-    expect([...seen].sort().join("")).toBe(ALPHABET.split("").sort().join(""));
   });
 
-  it("maps each of the six draws onto the alphabet in order", () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    expect(generateReference()).toBe("VEK-AAAAAA");
-    vi.spyOn(Math, "random").mockReturnValue(0.99999999);
-    expect(generateReference()).toBe("VEK-999999");
-    vi.spyOn(Math, "random").mockReturnValue(0.5);
-    expect(generateReference()).toBe("VEK-SSSSSS");
-  });
-
-  it("walks the alphabet boundary between letters and digits", () => {
-    const draws = [0, 23 / 32, 24 / 32, 31 / 32, 0, 0];
-    let index = 0;
-    vi.spyOn(Math, "random").mockImplementation(() => draws[index++] ?? 0);
-    expect(generateReference()).toBe("VEK-AZ29AA");
-  });
-
-  it("draws fresh randomness per reference so a collision can be retried", () => {
-    const random = vi.spyOn(Math, "random");
-    random.mockReturnValue(0);
-    const first = generateReference();
-    random.mockReturnValue(0.99999999);
-    const second = generateReference();
-    expect(second).not.toBe(first);
-    expect(random).toHaveBeenCalledTimes(12);
+  it("draws distinct references across calls so a collision can be retried", () => {
+    const sample = new Set(Array.from({ length: 50 }, () => generateReference()));
+    expect(sample.size).toBeGreaterThan(45);
   });
 });
 

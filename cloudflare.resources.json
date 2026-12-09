@@ -1,0 +1,12 @@
+{
+  "workerName": "vektor",
+  "productionDomains": ["vektorhq.co.za", "www.vektorhq.co.za"],
+  "productionD1Id": "ebb2cb84-3cc8-40ad-9558-f2cb9e40fc3c",
+  "productionD1Name": "vektor-db",
+  "productionR2Bucket": "vektor-storage",
+  "previewD1Name": "vektor-preview-db",
+  "previewR2Bucket": "vektor-preview-storage",
+  "stagingWorkerName": "vektor-staging",
+  "stagingD1Name": "vektor-staging-db",
+  "stagingR2Bucket": "vektor-staging-storage"
+}

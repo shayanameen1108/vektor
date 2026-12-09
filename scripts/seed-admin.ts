@@ -6,9 +6,18 @@
  *   # optional: BASEURL=http://127.0.0.1:4173 (default http://127.0.0.1:5173)
  *
  * Steps: sign up via better-auth's email API, then flip `role` to 'admin' in
- * the local D1 database. Re-login afterwards so the session carries the role.
+ * the local D1 database via `cf d1 raw --local`. Re-login afterwards so the
+ * session carries the role.
  */
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const resources = JSON.parse(readFileSync(join(root, "cloudflare.resources.json"), "utf8")) as {
+  productionD1Id: string;
+};
 
 const email = process.env.ADMIN_EMAIL?.toLowerCase();
 const password = process.env.ADMIN_PASSWORD;
@@ -35,26 +44,21 @@ if (!res || !res.ok) {
 }
 console.log(`[seed-admin] created user ${email}`);
 
-// `vp run` puts node_modules/.bin on PATH.
-execFileSync(process.execPath, ["scripts/ensure-void-wrangler.mjs"], {
-  stdio: "inherit",
-});
+const cf = join(root, "node_modules", ".bin", "cf");
 execFileSync(
-  "wrangler",
+  cf,
   [
     "d1",
-    "execute",
-    "DB",
+    "raw",
+    resources.productionD1Id,
     "--local",
-    "-c",
-    ".void-wrangler.jsonc",
-    "--persist-to",
-    ".void",
-    "--command",
-    `UPDATE user SET role='admin' WHERE email='${email.replace(/'/g, "''")}'`,
+    "--sql",
+    `UPDATE user SET role='admin' WHERE email='${email.replaceAll("'", "''")}'`,
   ],
   {
+    cwd: root,
     stdio: "inherit",
+    env: { ...process.env, CF_SEND_TELEMETRY: "false" },
   },
 );
 console.log(`[seed-admin] role set to 'admin'. Sign in at ${base}/login for an admin session.`);

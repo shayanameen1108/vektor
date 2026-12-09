@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { createDb } from "@/db";
 import { fetchOwnedCompany } from "@/lib/ownership";
 import { buildTestAlertHtml } from "@/lib/reminder-template";
-import { sendEmail } from "@/lib/reminder";
+import { sendEmail } from "@/lib/email";
 import { runtimeEnv } from "@/lib/runtime-env";
 import { requireUser } from "@/lib/server-auth";
 
@@ -43,13 +43,12 @@ export const Route = createFileRoute("/api/reminders/test/$companyId")({
           appUrl: (runtimeEnv.APP_URL || "").replace(/\/$/, ""),
         });
         try {
-          const resendId = await sendEmail(
-            runtimeEnv,
+          const messageId = await sendEmail(runtimeEnv, {
             to,
-            "[Vektor] Test alert — Compliance Guardian",
+            subject: "[Vektor] Test alert — Compliance Guardian",
             html,
-          );
-          return Response.json({ status: "sent", to, resendId });
+          });
+          return Response.json({ status: "sent", to, messageId });
         } catch (error) {
           return Response.json(
             {
