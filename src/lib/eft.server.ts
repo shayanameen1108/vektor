@@ -8,6 +8,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import type { Database } from "@/db";
 import { eftPayments, type EftPaymentRow } from "@/db/schema/eft";
+import type { StoragePutDeleteBucket } from "@/lib/compliance.server";
 import { rolloverCapForCycleCredits } from "@/lib/eft";
 import { deleteQuietly } from "@/lib/r2-response";
 import { TIER_REWARDS, maybeRewardReferrerOnPaidEft } from "@/lib/referral";
@@ -257,14 +258,7 @@ export type UploadEftProofResult =
  */
 export async function uploadEftProof(
   db: Database,
-  bucket: {
-    put(
-      key: string,
-      value: Uint8Array,
-      options?: { httpMetadata?: { contentType?: string } },
-    ): Promise<unknown>;
-    delete(key: string): Promise<unknown>;
-  },
+  bucket: StoragePutDeleteBucket,
   input: {
     payment: EftPaymentRow;
     userId: string;

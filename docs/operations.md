@@ -43,9 +43,9 @@ All transactional emails (Compliance Guardian expiry reminders, test alerts, EFT
    - Asserts `CLOUDFLARE_PREVIEW_D1_ID != productionD1Id` and `CLOUDFLARE_PREVIEW_R2_BUCKET != productionR2Bucket` **before** running any migration.
    - Applies Drizzle SQL migrations in `db/migrations/` to `CLOUDFLARE_PREVIEW_D1_ID`.
    - Builds preview output (`vp run build:preview`, setting `CLOUDFLARE_PREVIEW_BUILD=true` per `cloudflare/cf#532`).
-   - Deploys isolated branch preview via `pnpm cf previews deploy --prebuilt` (optionally passing `--secrets-file` from `PREVIEW_SECRETS_JSON`).
+   - Deploys isolated PR preview via `pnpm cf previews deploy --prebuilt --preview-name pr-<number>` (optionally passing `--secrets-file` from `PREVIEW_SECRETS_JSON`).
    - Better Auth `1.7.30` dynamically allows `*-vektor.*.workers.dev` preview hosts via `baseURL.allowedHosts` and `trustedOrigins`.
-   - On PR close, [`.github/workflows/preview-cleanup.yml`](../.github/workflows/preview-cleanup.yml) removes the preview via `pnpm cf previews delete <branch> --worker vektor --force` (explicit `--worker` per `cloudflare/cf#948`, tolerating 404s).
+   - On PR close, [`.github/workflows/preview-cleanup.yml`](../.github/workflows/preview-cleanup.yml) removes the matching preview via `pnpm cf previews delete pr-<number> --worker vektor --force` (explicit `--worker` per `cloudflare/cf#948`, tolerating 404s).
 3. **`staging` (`main` push or `workflow_dispatch` on `main` tip, serialized `concurrency: staging`, `environment: staging`):**
    - Verifies `$GITHUB_SHA` matches tip of `main` via `gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha`.
    - Asserts staging D1/R2 IDs differ from production before migrating.
@@ -77,6 +77,8 @@ pnpm cf workers secrets bulk-edit --worker vektor --file ./secrets.json
 | `BETTER_AUTH_SECRET`          | Yes      | Primary session signing key (≥32 random chars). Keep during rotation while migrating to `BETTER_AUTH_SECRETS`. |
 | `BETTER_AUTH_SECRETS`         | Optional | Versioned rotation string `<v2>:<new>,<v1>:<old>` supported natively by Better Auth `1.7.30`.                  |
 | `BETTER_AUTH_URL`             | Yes      | Canonical public origin (`https://vektorhq.co.za` in production; staging `workers.dev` URL on staging).        |
+| `BETTER_AUTH_ALLOWED_HOSTS`   | Optional | Comma-separated extra hostnames/URLs appended to Better Auth `baseURL.allowedHosts`.                           |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Optional | Comma-separated extra origins appended to Better Auth `trustedOrigins` (expanded with `www` counterparts).     |
 | `APP_URL`                     | Yes      | Public origin used in email links and referral share URLs.                                                     |
 | `GOOGLE_CLIENT_ID`            | Yes      | Google OAuth web client ID.                                                                                    |
 | `GOOGLE_CLIENT_SECRET`        | Yes      | Google OAuth web client secret.                                                                                |

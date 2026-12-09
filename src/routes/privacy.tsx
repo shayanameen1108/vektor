@@ -91,9 +91,9 @@ function PrivacyPage() {
             <h2 className="text-xl font-bold tracking-tight">Service Providers</h2>
             <p>
               We use Cloudflare to run Vektor and store account records and uploaded files in D1 and
-              R2, Resend to deliver transactional email, and Cloudflare Workers AI to analyse
-              extracted tender text. These providers process only the data needed to deliver those
-              services under their respective data-protection terms.
+              R2, Cloudflare Email Sending to deliver transactional email, and Cloudflare Workers AI
+              to analyse extracted tender text. These providers process only the data needed to
+              deliver those services under their respective data-protection terms.
             </p>
             <p>
               Tender analysis may send text extracted from your uploaded tender to the AI provider.

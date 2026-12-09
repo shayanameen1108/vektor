@@ -91,12 +91,6 @@ function extractHost(rawUrlOrHost: string): string | null {
   }
 }
 
-/** All origins Better Auth should accept requests from (legacy helper kept for compatibility). */
-export function buildTrustedOrigins(...configuredUrls: (string | undefined | null)[]): string[] {
-  const expanded = configuredUrls.flatMap((url) => expandWithWwwVariants(url));
-  return [...new Set([...expanded, ...LOCAL_ORIGINS])];
-}
-
 /**
  * Parse Better Auth `BETTER_AUTH_SECRETS` (`<version>:<secret>,<version>:<secret>`)
  * for zero-downtime key rotation. Returns `undefined` when unset.

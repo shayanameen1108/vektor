@@ -85,8 +85,6 @@ export function daysUntil(
   }
 }
 
-export { sendEmail } from "@/lib/email";
-
 // ---------- Send one reminder ----------
 
 export interface SendReminderResult {

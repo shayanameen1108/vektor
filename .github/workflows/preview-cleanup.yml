@@ -23,11 +23,11 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           cache: true
-      - name: Delete branch Worker preview (explicit --worker for cloudflare/cf#948)
+      - name: Delete PR Worker preview (explicit --worker for cloudflare/cf#948)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          PREVIEW_NAME: ${{ github.head_ref }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
         run: |
           worker_name=$(jq -er '.workerName' cloudflare.resources.json)
           set +e

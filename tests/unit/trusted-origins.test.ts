@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildAuthHostConfig,
-  buildTrustedOrigins,
   expandWithWwwVariants,
   parseBetterAuthSecrets,
 } from "@/lib/auth/trusted-origins";
@@ -30,20 +29,6 @@ describe("expandWithWwwVariants", () => {
   it("ignores empty values", () => {
     expect(expandWithWwwVariants(undefined)).toEqual([]);
     expect(expandWithWwwVariants("  ")).toEqual([]);
-  });
-});
-
-describe("buildTrustedOrigins", () => {
-  it("trusts both apex and www when only the apex is configured", () => {
-    const origins = buildTrustedOrigins("https://vektorhq.co.za", undefined);
-    expect(origins).toContain("https://vektorhq.co.za");
-    expect(origins).toContain("https://www.vektorhq.co.za");
-  });
-
-  it("keeps local dev origins trusted", () => {
-    const origins = buildTrustedOrigins("https://vektorhq.co.za");
-    expect(origins).toContain("http://127.0.0.1:4173");
-    expect(origins).toContain("http://localhost:5173");
   });
 });
 
@@ -88,6 +73,21 @@ describe("buildAuthHostConfig", () => {
     expect(config.baseURL.allowedHosts).toContain("127.0.0.1:4173");
     expect(config.baseURL.allowedHosts).toContain("localhost:5173");
     expect(config.trustedOrigins).toContain("http://127.0.0.1:4173");
+  });
+
+  it("merges explicit BETTER_AUTH_ALLOWED_HOSTS and BETTER_AUTH_TRUSTED_ORIGINS", () => {
+    const config = buildAuthHostConfig({
+      APP_ENV: "production",
+      BETTER_AUTH_URL: "https://vektorhq.co.za",
+      BETTER_AUTH_ALLOWED_HOSTS: "admin.vektorhq.co.za, https://ops.vektorhq.co.za/",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://portal.vektorhq.co.za",
+    });
+
+    expect(config.baseURL.allowedHosts).toContain("admin.vektorhq.co.za");
+    expect(config.baseURL.allowedHosts).toContain("ops.vektorhq.co.za");
+    expect(config.baseURL.allowedHosts).toContain("portal.vektorhq.co.za");
+    expect(config.trustedOrigins).toContain("https://portal.vektorhq.co.za");
+    expect(config.trustedOrigins).toContain("https://www.portal.vektorhq.co.za");
   });
 });
 

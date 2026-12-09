@@ -24,7 +24,6 @@ dist-ssr
 .nitro
 .vinxi
 .tanstack
-.wrangler
 .vite
 .vitest
 .cache

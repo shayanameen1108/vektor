@@ -1,7 +1,7 @@
-// Preflight for reproducible local/e2e runs: ensure `.env` exists so Void
+// Preflight for reproducible local/e2e runs: ensure `.env` exists so Vite+
 // and the Workers runtime see local secrets. Idempotent — never overwrites an
 // existing `.env` (that file may hold real local secrets).
-// Template lives at docs/local.env.example (Void forbids root `.env.example`).
+// Template lives at docs/local.env.example.
 import { copyFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
