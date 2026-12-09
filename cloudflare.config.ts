@@ -123,6 +123,16 @@ export default defineConfig(({ mode, isPreview }) => {
       env: {
         APP_ENV: bindings.text(appEnv),
         ...(isLocal || isTest ? { ENVIRONMENT: bindings.text("local") } : {}),
+        // Miniflare only injects local EFT settings when the bindings are declared.
+        ...(isLocal
+          ? {
+              EFT_BANK_NAME: bindings.secret(),
+              EFT_ACCOUNT_HOLDER: bindings.secret(),
+              EFT_ACCOUNT_NUMBER: bindings.secret(),
+              EFT_BRANCH_CODE: bindings.secret(),
+              EFT_ACCOUNT_TYPE: bindings.secret(),
+            }
+          : {}),
         DB: dbBinding,
         STORAGE: bindings.r2({
           name: r2Bucket,
