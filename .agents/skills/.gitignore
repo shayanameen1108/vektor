@@ -1,1 +1,7 @@
-pnpm-*
+/devtools-vite-plugin
+/migrate-from-nextjs
+/react-start
+# pnpm
+/migrate-from-nextjs
+/react-start
+# pnpm end
