@@ -113,7 +113,10 @@ export default defineConfig(({ mode, isPreview }) => {
       previewUrls: preview,
       domains: isProduction ? [...PRODUCTION_DOMAINS] : undefined,
       // Compliance Guardian daily sweep runs on production only (08:00 SAST / 06:00 UTC).
-      triggers: isProduction ? [triggers.scheduled({ schedule: COMPLIANCE_CRON_SCHEDULE })] : [],
+      // Omit `triggers` completely on preview/staging so `cf previews deploy --prebuilt` succeeds.
+      ...(isProduction
+        ? { triggers: [triggers.scheduled({ schedule: COMPLIANCE_CRON_SCHEDULE })] }
+        : {}),
       observability: {
         enabled: true,
       },

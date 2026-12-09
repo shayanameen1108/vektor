@@ -68,7 +68,7 @@ describe("cloudflare.config.ts environment and isolation", () => {
     expect(resolved.worker.workersDev).toBe(true);
     expect(resolved.worker.previewUrls).toBe(true);
     expect(resolved.worker.domains).toBeUndefined();
-    expect(resolved.worker.triggers).toEqual([]);
+    expect(resolved.worker.triggers).toBeUndefined();
     expect(resolved.worker.env?.APP_ENV).toEqual({ type: "text", value: "preview" });
     expect(resolved.worker.env?.DB).toEqual({
       type: "d1",
@@ -93,7 +93,7 @@ describe("cloudflare.config.ts environment and isolation", () => {
     expect(resolved.worker.workersDev).toBe(true);
     expect(resolved.worker.previewUrls).toBe(false);
     expect(resolved.worker.domains).toBeUndefined();
-    expect(resolved.worker.triggers).toEqual([]);
+    expect(resolved.worker.triggers).toBeUndefined();
     expect(resolved.worker.env?.APP_ENV).toEqual({ type: "text", value: "staging" });
     expect(resolved.worker.env?.DB).toEqual({
       type: "d1",
