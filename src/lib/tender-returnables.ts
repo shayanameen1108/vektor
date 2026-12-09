@@ -11,6 +11,13 @@ export interface ReturnableEntry {
 }
 export type ReturnableStatus = Record<string, ReturnableEntry>;
 
+export class ReturnablesConflictError extends Error {
+  constructor() {
+    super("Tender returnables changed too frequently; retry the request");
+    this.name = "ReturnablesConflictError";
+  }
+}
+
 export async function updateReturnables(
   db: ReturnType<typeof createDb>,
   tenderId: string,
@@ -36,7 +43,7 @@ export async function updateReturnables(
       .returning();
     if (changed[0]) return { tender: changed[0], status: next };
   }
-  throw new Error("Tender returnables changed too frequently; retry the request");
+  throw new ReturnablesConflictError();
 }
 
 function parseStatus(raw: string | null): ReturnableStatus {

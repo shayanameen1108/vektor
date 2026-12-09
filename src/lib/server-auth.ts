@@ -49,4 +49,4 @@ export async function requireAdmin(request: Request): Promise<AuthedSession | Re
   return session;
 }
 
-export type { AuthedSession };
+export type { AppSession, AuthedSession };

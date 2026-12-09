@@ -33,22 +33,15 @@ export function daysFromNow(days: number): string {
 }
 
 /**
- * Wait until React has hydrated a server-rendered element: React tags each
- * hydrated DOM node with `__reactProps$…`. Typing into a form before then
- * leaves React's state empty, so the submit handler sees blank fields — on a
- * slow CI runner the fills can land inside that window.
+ * Wait until the root React tree has hydrated (`data-hydrated="true"` set by
+ * `RootDocument`'s mount effect in `src/routes/__root.tsx`). Typing into a
+ * controlled form before hydration leaves React state empty.
  */
-export async function waitForHydration(page: Page, testId: string): Promise<void> {
-  await page.waitForFunction(
-    (id) => {
-      const element = document.querySelector(`[data-testid="${id}"]`);
-      return (
-        element !== null && Object.keys(element).some((key) => key.startsWith("__reactProps$"))
-      );
-    },
-    testId,
-    { timeout: 20000 },
-  );
+export async function waitForHydration(page: Page, testId?: string): Promise<void> {
+  await expect(page.locator('html[data-hydrated="true"]')).toHaveCount(1, { timeout: 20000 });
+  if (testId) {
+    await expect(page.getByTestId(testId)).toBeVisible({ timeout: 20000 });
+  }
 }
 
 /**
@@ -62,7 +55,6 @@ export async function signUp(
 ): Promise<string> {
   const email = opts.email ?? uniqueEmail(name);
   await page.goto(opts.ref ? `/signup?ref=${opts.ref}` : "/signup");
-  await expect(page.getByTestId("signup-form")).toBeVisible({ timeout: 20000 });
   await waitForHydration(page, "signup-form");
   if (opts.ref) {
     await expect(page.getByTestId("signup-referral-banner")).toBeVisible();
@@ -118,8 +110,6 @@ export async function createCompany(
 export async function login(page: Page, email: string, password = TEST_PASSWORD): Promise<void> {
   await clearSession(page);
   await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId("login-form")).toBeVisible({ timeout: 10000 });
   await waitForHydration(page, "login-form");
   await page.getByTestId("input-email").fill(email);
   await page.getByTestId("input-password").fill(password);
@@ -129,7 +119,6 @@ export async function login(page: Page, email: string, password = TEST_PASSWORD)
   await expect(page.getByTestId("admin-nav").or(page.getByTestId("dashboard-title"))).toBeVisible({
     timeout: 20000,
   });
-  await page.waitForLoadState("networkidle");
 }
 
 /**
@@ -145,19 +134,17 @@ export async function ensureCompanySetup(page: Page): Promise<void> {
   ).toBeVisible({ timeout: 20000 });
   if (!page.url().includes("/setup")) {
     await page.goto("/setup");
-    await page.waitForLoadState("networkidle");
   }
-  await expect(page.getByTestId("company-form-card")).toBeVisible({ timeout: 15000 });
+  await waitForHydration(page, "company-form-card");
 }
 
 /** Open the EFT dialog (already clicked) and mint a VEK reference. */
 export async function generateEftReference(page: Page): Promise<void> {
   const dialog = page.getByTestId("eft-payment-dialog");
   await expect(dialog).toBeVisible({ timeout: 15000 });
-  // The dialog mounts while the balance and package queries are still landing,
-  // and those results re-render it, detaching the button mid-click.
-  await page.waitForLoadState("networkidle");
-  await dialog.getByTestId("eft-generate-reference").click();
+  const generateBtn = dialog.getByTestId("eft-generate-reference");
+  await expect(generateBtn).toBeEnabled({ timeout: 15000 });
+  await generateBtn.click();
   await expect(page.getByTestId("eft-creating")).toBeHidden({ timeout: 15000 });
   await expect(page.getByTestId("eft-instructions")).toBeVisible();
 }
@@ -209,22 +196,50 @@ export async function clearSession(page: Page): Promise<void> {
   await page.goto("about:blank");
 }
 
-/**
- * Assert the current page has zero axe violations.
- *
- * Every spec previously rolled its own wait, and the ones that only waited for
- * an element to be *visible* could measure the page before `styles.css` had
- * applied. axe then reported the browser's own defaults as contrast failures
- * the product does not have.
- * Waiting on a resolved design token proves the stylesheet is in the cascade.
- */
-export async function expectNoA11yViolations(page: Page, scope: string): Promise<void> {
-  await page.waitForLoadState("networkidle");
+/** Wait until `styles.css` tokens have applied so axe never measures unstyled defaults. */
+async function waitForStylesReady(page: Page): Promise<void> {
+  await waitForHydration(page);
   await page.waitForFunction(() => {
     const primary = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
     if (!primary) return false;
     return getComputedStyle(document.body).backgroundColor !== "rgba(0, 0, 0, 0)";
   });
+}
+
+/** Assert the current page has zero axe violations in its active theme and viewport. */
+export async function expectNoA11yViolations(page: Page, scope: string): Promise<void> {
+  await waitForStylesReady(page);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations, `a11y violations on ${scope}`).toEqual([]);
+}
+
+/**
+ * Assert zero axe violations across desktop light, desktop dark, and 320px
+ * phone viewports (with zero horizontal overflow at 320px).
+ */
+export async function expectNoA11yViolationsAcrossModes(page: Page, scope: string): Promise<void> {
+  const originalViewport = page.viewportSize() ?? { width: 1280, height: 720 };
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await expectNoA11yViolations(page, `${scope} (light desktop)`);
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expectNoA11yViolations(page, `${scope} (dark desktop)`);
+
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expectNoA11yViolations(page, `${scope} (320px phone)`);
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, `horizontal overflow on ${scope} at 320px`).toBeLessThanOrEqual(0);
+  } finally {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.setViewportSize(originalViewport);
+  }
 }
