@@ -2,17 +2,18 @@ import { expect, test } from "@playwright/test";
 import {
   TEST_PASSWORD,
   clearSession,
+  createCompany,
   ensureCompanySetup,
-  expectNoA11yViolations,
+  expectNoA11yViolationsAcrossModes,
   signUp,
+  waitForHydration,
 } from "./helpers";
 
 test("landing page renders the marketing home", async ({ page }) => {
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await waitForHydration(page, "landing-hero");
 
   await expect(page).toHaveTitle("Vektor — SA Tender Compliance");
-  await expect(page.getByTestId("landing-hero")).toBeVisible();
   await expect(page.getByRole("heading", { name: /Never lose a bid/ })).toBeVisible();
 });
 
@@ -30,7 +31,7 @@ test("landing mobile sheet links are anchors, not fake buttons", async ({ page }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await waitForHydration(page, "landing-mobile-menu");
   await page.getByTestId("landing-mobile-menu").click();
   await expect(page.getByTestId("landing-mobile-sheet")).toBeVisible();
 
@@ -49,9 +50,9 @@ test("landing mobile sheet links are anchors, not fake buttons", async ({ page }
 
 test("home page has no accessibility violations", async ({ page }) => {
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await waitForHydration(page, "landing-hero");
 
-  await expectNoA11yViolations(page, "/");
+  await expectNoA11yViolationsAcrossModes(page, "/");
 });
 
 test("auth pages have no accessibility violations", async ({ page }) => {
@@ -62,8 +63,9 @@ test("auth pages have no accessibility violations", async ({ page }) => {
     "/reset-password?token=e2e-a11y-probe",
   ]) {
     await page.goto(path);
+    await waitForHydration(page);
     await expect(page.locator("form").first()).toBeVisible({ timeout: 15000 });
-    await expectNoA11yViolations(page, path);
+    await expectNoA11yViolationsAcrossModes(page, path);
   }
 });
 
@@ -72,11 +74,10 @@ test("forgot password form confirms the reset link was requested", async ({ page
 
   await clearSession(page);
   await page.goto("/forgot-password");
+  await waitForHydration(page, "input-email");
   await page.getByTestId("input-email").fill(email);
   await page.getByTestId("submit-forgot").click();
   await expect(page.getByTestId("forgot-sent-state")).toBeVisible({ timeout: 15000 });
-  // Delivery itself goes through Resend and is not observable black-box;
-  // the sent-state above proves the request path works end to end.
 });
 
 test("login returns a user to the protected deep link", async ({ page }) => {
@@ -85,6 +86,7 @@ test("login returns a user to the protected deep link", async ({ page }) => {
   await clearSession(page);
   await page.goto("/documents");
   await expect(page).toHaveURL(/\/login\?redirect=%2Fdocuments/, { timeout: 15000 });
+  await waitForHydration(page, "login-form");
   // Explicit login: the point of this test is the `?redirect=` target, so the
   // landing assertion stays here rather than in the shared login() helper.
   await page.getByTestId("input-email").fill(email);
@@ -95,9 +97,9 @@ test("login returns a user to the protected deep link", async ({ page }) => {
   await expect(page.getByTestId("nav-documents")).toHaveAttribute("aria-current", "page");
 });
 
-test("setup page has no accessibility violations", async ({ page }) => {
-  // Fresh signup lands on /setup with no company yet — the guarded route state
-  await signUp(page, "A11y Setup");
+test("setup and dashboard pages have no accessibility violations", async ({ page }) => {
+  // Fresh signup lands on /setup with no company yet — the guarded route state.
+  const email = await signUp(page, "A11y Setup");
   await ensureCompanySetup(page);
   await page.getByTestId("bc-multiselect-trigger").click();
   await expect(page.getByTestId("bc-multiselect-option-BCCEI")).toBeVisible();
@@ -106,5 +108,13 @@ test("setup page has no accessibility violations", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("bc-multiselect-content")).toHaveCount(0);
 
-  await expectNoA11yViolations(page, "/setup with councils selected");
+  await expectNoA11yViolationsAcrossModes(page, "/setup with councils selected");
+
+  await createCompany(page, {
+    name: "A11y Civils (Pty) Ltd",
+    contactEmail: email,
+    cidb: "4GB",
+    bbbeeLevel: "1",
+  });
+  await expectNoA11yViolationsAcrossModes(page, "/app");
 });

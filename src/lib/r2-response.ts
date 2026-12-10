@@ -1,3 +1,4 @@
+// Custom: R2 has no built-in private auth-gated Range/If-Match/disposition HTTP responder.
 import { ALLOWED_PROOF_TYPES } from "@/lib/eft";
 
 export interface R2ResponseOptions {
@@ -123,6 +124,6 @@ export async function deleteQuietly(
   try {
     await bucket.delete(key);
   } catch (error) {
-    console.warn(`Failed to clean up R2 ${what}`, key, error);
+    console.error({ what: "r2_delete_failed", target: what, key, error });
   }
 }

@@ -12,18 +12,18 @@ dist
 dist-ssr
 *.local
 
-# Environment files. Void uses a single root `.env` (see docs/local.env.example when present).
+# Environment files (see docs/local.env.example).
 .env
 .env.*
 .dev.vars
 .dev.vars.*
 
 # Framework and tool output
+.cloudflare
 .output
 .nitro
 .vinxi
 .tanstack
-.wrangler
 .vite
 .vitest
 .cache
@@ -55,11 +55,6 @@ playwright/.cache
 
 # Agent worktrees
 .worktrees
-.void-wrangler.jsonc
-.void
-
-# Claude Code skill mirrors (canonical skills live in .agents/skills)
-.claude
 
 # Local database and auth state
 *.db

@@ -1,22 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
-import { and, eq, inArray } from "drizzle-orm";
 
 import { createDb } from "@/db";
-import { complianceDocuments, sentReminders } from "@/db/schema/compliance";
 import {
   DOC_TYPES,
   NEEDS_EXPIRY_TYPES,
   type DocType,
   VALID_DOC_TYPES,
-  extractBbbeeLevelFromText,
-  extractExpiryFromText,
-  extractTextFromPdfBytes,
-  isBcGos,
   validateBargainingCouncil,
 } from "@/lib/compliance";
+import { replaceComplianceDocument } from "@/lib/compliance.server";
 import { toApiDoc } from "@/lib/document-api";
-import { deleteQuietly } from "@/lib/r2-response";
 import { fetchOwnedCompany } from "@/lib/ownership";
 import { asString } from "@/lib/request-utils";
 import { requireUser } from "@/lib/server-auth";
@@ -98,99 +92,20 @@ export const Route = createFileRoute("/api/documents/upload")({
         if (company instanceof Response) return company;
 
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const contentType = file.type || "application/octet-stream";
-        const pdf = contentType === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-        let extractedLevel: number | null = null;
-        let extractedExpiryDate: Date | null = null;
-        if (pdf && (NEEDS_EXPIRY_TYPES.has(docType as DocType) || docType === "BBBEE")) {
-          try {
-            const text = await extractTextFromPdfBytes(bytes, 5);
-            if (NEEDS_EXPIRY_TYPES.has(docType as DocType)) {
-              const iso = extractExpiryFromText(text);
-              if (iso) {
-                const extracted = new Date(iso);
-                if (!Number.isNaN(extracted.getTime())) extractedExpiryDate = extracted;
-              }
-            }
-            if (docType === "BBBEE") extractedLevel = extractBbbeeLevelFromText(text);
-          } catch {
-            // Extraction is advisory; an unreadable PDF must not block vault storage.
-          }
-        }
-
-        const scopeKey = isBcGos(docType) ? council! : "";
-        const purgeWhere = and(
-          eq(complianceDocuments.companyId, companyId),
-          eq(complianceDocuments.docType, docType as DocType),
-          eq(complianceDocuments.scopeKey, scopeKey),
-        );
-        const superseded = await db.select().from(complianceDocuments).where(purgeWhere);
-        const id = crypto.randomUUID();
-        const storageKey = `compliance/${companyId}/${id}`;
-        try {
-          await env.STORAGE.put(storageKey, bytes, { httpMetadata: { contentType } });
-        } catch (error) {
-          console.error("R2 put failed", error);
-          return Response.json({ detail: "File storage failed" }, { status: 500 });
-        }
-
-        const now = new Date();
-        const insertDocument = db.insert(complianceDocuments).values({
-          id,
+        const result = await replaceComplianceDocument(db, env.STORAGE, {
           companyId,
           docType: docType as DocType,
           fileName: file.name,
-          storageKey,
+          contentType: file.type || "application/octet-stream",
+          bytes,
           expiryDate,
           isCompliant,
           bargainingCouncil: council,
-          scopeKey,
-          extractedBbbeeLevel: extractedLevel,
-          extractedExpiryDate,
-          createdAt: now,
-          updatedAt: now,
         });
-        try {
-          if (superseded.length > 0) {
-            await db.batch([
-              db.delete(sentReminders).where(
-                inArray(
-                  sentReminders.documentId,
-                  superseded.map((document) => document.id),
-                ),
-              ),
-              db.delete(complianceDocuments).where(purgeWhere),
-              insertDocument,
-            ]);
-          } else {
-            await insertDocument;
-          }
-        } catch (error) {
-          await deleteQuietly(env.STORAGE, storageKey, "compliance document");
-          if (
-            error instanceof Error &&
-            (error.message.includes("compliance_company_type_scope_unique") ||
-              error.message.includes("UNIQUE constraint failed"))
-          ) {
-            return Response.json(
-              { detail: "A document of this type is already on file" },
-              { status: 409 },
-            );
-          }
-          console.error("Document replacement transaction failed", error);
-          return Response.json({ detail: "Document could not be saved" }, { status: 500 });
+        if (!result.ok) {
+          return Response.json({ detail: result.detail }, { status: result.status });
         }
-
-        await Promise.all(
-          superseded
-            .map((document) => document.storageKey)
-            .filter((key): key is string => Boolean(key) && key !== storageKey)
-            .map((key) => deleteQuietly(env.STORAGE, key, "compliance document")),
-        );
-        const created = (
-          await db.select().from(complianceDocuments).where(eq(complianceDocuments.id, id))
-        )[0]!;
-        return Response.json(toApiDoc(created), { status: 201 });
+        return Response.json(toApiDoc(result.document), { status: 201 });
       },
     },
   },

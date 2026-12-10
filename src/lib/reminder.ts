@@ -1,9 +1,9 @@
 /**
  * Compliance Guardian — reminder email domain logic
  * Ported verbatim from backend/reminder_service.py
- * Sends idempotent expiry reminders via Resend (fetch to api.resend.com), or
- * to the local mailbox when ENVIRONMENT="local" (src/lib/ports.ts)
- * Thresholds: 30, 7, 0 days before expiry
+ * Sends idempotent expiry reminders via Cloudflare Email Sending (`SEND_EMAIL`
+ * via `src/lib/email.ts`), or to the local mailbox when ENVIRONMENT="local"
+ * (src/lib/ports.ts). Thresholds: 30, 7, 0 days before expiry.
  */
 
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -11,7 +11,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { createDb } from "@/db";
 import { companies } from "@/db/schema/company";
 import { complianceDocuments, sentReminders } from "@/db/schema/compliance";
-import { isLocal, sendToLocalMailbox } from "@/lib/ports";
+import { sendEmail } from "@/lib/email";
 import type { MailEnv } from "@/lib/runtime-env";
 
 import { DOC_TYPE_LABEL } from "./compliance";
@@ -31,24 +31,6 @@ function getAppUrl(env: MailEnv): string {
   const raw = (env.APP_URL || "").trim();
   if (raw) return raw.replace(/\/$/, "");
   return "https://vektorhq.co.za";
-}
-
-function getSender(env: MailEnv): string {
-  const emailFrom = (env.EMAIL_FROM || "").trim().replace(/^"+|"+$/g, "");
-  if (emailFrom) return emailFrom;
-
-  const rawEmail = (env.SENDER_EMAIL || "").trim().replace(/^"+|"+$/g, "");
-  const rawName = (env.SENDER_NAME || "").trim().replace(/^"+|"+$/g, "");
-
-  const effectiveEmail = rawEmail || "no-reply@vektorhq.co.za";
-  const effectiveName = rawName || "Vektor";
-
-  if (effectiveName) return `${effectiveName} <${effectiveEmail}>`;
-  return effectiveEmail;
-}
-
-function getResendApiKey(env: MailEnv): string {
-  return (env.RESEND_API_KEY || "").trim();
 }
 
 // ---------- Threshold selection (single source of truth) ----------
@@ -103,76 +85,13 @@ export function daysUntil(
   }
 }
 
-// ---------- Resend send ----------
-
-class EmailNotConfiguredError extends Error {}
-class EmailProviderRejectedError extends Error {}
-class EmailSendError extends Error {}
-
-async function sendViaResend(
-  env: MailEnv,
-  toEmail: string,
-  subject: string,
-  html: string,
-): Promise<string> {
-  const apiKey = getResendApiKey(env);
-  if (!apiKey) {
-    throw new EmailNotConfiguredError("RESEND_API_KEY not set");
-  }
-
-  const from = getSender(env);
-  const supportEmail =
-    (env.SUPPORT_EMAIL || "support@vektorhq.co.za").trim().replace(/^"+|"+$/g, "") ||
-    "support@vektorhq.co.za";
-
-  const body: Record<string, unknown> = {
-    from,
-    to: [toEmail],
-    subject,
-    html,
-    reply_to: supportEmail,
-  };
-
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new EmailProviderRejectedError(`Resend failed ${res.status}: ${text.slice(0, 500)}`);
-  }
-
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  const msgId = (json.id as string) || (json.messageId as string) || "";
-  if (!msgId) {
-    throw new EmailSendError("Resend returned no message id");
-  }
-  return msgId;
-}
-
-/** Sends one email and returns its message id: the local mailbox locally, Resend otherwise. */
-export async function sendEmail(
-  env: MailEnv,
-  toEmail: string,
-  subject: string,
-  html: string,
-): Promise<string> {
-  if (isLocal(env)) return sendToLocalMailbox(toEmail, subject, html);
-  return sendViaResend(env, toEmail, subject, html);
-}
-
 // ---------- Send one reminder ----------
 
 export interface SendReminderResult {
   status: "sent" | "skipped" | "failed";
   reason?: string;
   to?: string;
-  resendId?: string | null;
+  messageId?: string | null;
   threshold?: number;
   error?: string | null;
   sentAt?: string;
@@ -261,10 +180,10 @@ export async function sendDocumentReminder(
     }
   }
 
-  let resendId: string | null = null;
+  let messageId: string | null = null;
   let error: string | null = null;
   try {
-    resendId = await sendEmail(env, toEmail, subject, html);
+    messageId = await sendEmail(env, { to: toEmail, subject, html });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     error = msg;
@@ -274,18 +193,19 @@ export async function sendDocumentReminder(
     return { status: "failed", error, threshold, to: toEmail };
   }
 
-  if (!force && resendId) {
+  if (!force && messageId) {
     try {
+      // Stored in the existing `resendId` column to preserve live D1 schema compatibility.
       await db
         .update(sentReminders)
-        .set({ resendId, toEmail })
+        .set({ resendId: messageId, toEmail })
         .where(eq(sentReminders.id, claimId));
     } catch (e) {
-      console.warn("Failed to record reminder provider id", claimId, e);
+      console.warn({ what: "reminder_provider_id_update_failed", claimId, error: e });
     }
   }
 
-  return { status: "sent", to: toEmail, resendId, threshold };
+  return { status: "sent", to: toEmail, messageId, threshold };
 }
 
 // ---------- EFT payment emails (admin confirm / reject) ----------
@@ -330,9 +250,9 @@ export async function sendEftDecisionEmail(
       ? `[Vektor] Payment confirmed — ${args.reference}`
       : `[Vektor] Payment couldn't be confirmed — ${args.reference}`;
   try {
-    await sendEmail(env, args.to, subject, html);
+    await sendEmail(env, { to: args.to, subject, html });
   } catch (e) {
-    console.error(`Failed to send EFT ${args.type} email to ${args.to}`, e);
+    console.error({ what: "eft_decision_email_failed", type: args.type, to: args.to, error: e });
   }
 }
 

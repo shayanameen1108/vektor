@@ -75,6 +75,9 @@ export async function analyzeTenderWithAi(pdfText: string): Promise<AiResult> {
 }
 
 async function runWorkersAi(pdfText: string): Promise<string> {
+  if (!runtimeEnv.AI) {
+    throw new Error("Workers AI binding is not configured");
+  }
   const response = await runtimeEnv.AI.run(TENDER_MODEL, {
     messages: [
       {

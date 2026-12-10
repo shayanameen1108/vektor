@@ -247,13 +247,13 @@ function SetupPage() {
         contact_phone: formData.contact_phone.trim() || null,
         alerts_enabled: Boolean(formData.alerts_enabled),
       });
-      const result = await apiSend<{ status?: string; to?: string; resendId?: string }>(
+      const result = await apiSend<{ status?: string; to?: string; messageId?: string }>(
         "POST",
         `/api/reminders/test/${selectedCompany.id}`,
       );
       if (result.status === "sent") {
         toast.success(`Test reminder sent to ${result.to ?? formData.contact_email}`, {
-          description: result.resendId ? `Delivery id: ${result.resendId}` : undefined,
+          description: result.messageId ? `Delivery id: ${result.messageId}` : undefined,
         });
       } else {
         toast.error("Test send returned no delivery id — check the reminder configuration.");

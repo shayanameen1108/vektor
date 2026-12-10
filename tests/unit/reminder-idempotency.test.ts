@@ -1,17 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
-import { companies } from "@/db/schema/company";
-import { complianceDocuments } from "@/db/schema/compliance";
-import { user } from "@/db/schema/auth";
-import { sendDocumentReminder } from "@/lib/reminder";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Database } from "@/db";
+import { user } from "@/db/schema/auth";
+import { companies } from "@/db/schema/company";
+import { complianceDocuments } from "@/db/schema/compliance";
+import { sendDocumentReminder } from "@/lib/reminder";
+import type { EmailSender } from "@/lib/runtime-env";
 
 import { createTestDb } from "../helpers/test-db";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 async function seed(db: Database): Promise<{ companyId: string; documentId: string }> {
   const now = new Date();
@@ -45,14 +41,14 @@ async function seed(db: Database): Promise<{ companyId: string; documentId: stri
   return { companyId: "co-1", documentId: "doc-1" };
 }
 
-function stubResend(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) {
-  vi.stubGlobal("fetch", fetchMock);
-}
-
-function sendOnce(db: Database, ids: { companyId: string; documentId: string }) {
+function sendOnce(
+  db: Database,
+  ids: { companyId: string; documentId: string },
+  sendMock: ReturnType<typeof vi.fn<EmailSender["send"]>>,
+) {
   return sendDocumentReminder(
     db,
-    { RESEND_API_KEY: "test-api-key" },
+    { SEND_EMAIL: { send: sendMock } },
     {
       id: ids.companyId,
       companyName: "Expiry Co",
@@ -70,60 +66,51 @@ function sendOnce(db: Database, ids: { companyId: string; documentId: string }) 
   );
 }
 
-function resendOk(id = "re_retry") {
-  return new Response(JSON.stringify({ id }), {
-    status: 200,
-    headers: { "content-type": "application/json" },
-  });
-}
-
 describe("reminder threshold idempotency through the public send", () => {
   it("does not resend a threshold the sweep already recorded", async () => {
     const db = createTestDb();
     const ids = await seed(db);
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(resendOk("re_first"));
-    stubResend(fetchMock);
+    const sendMock = vi.fn<EmailSender["send"]>().mockResolvedValue({ messageId: "cf_first" });
 
-    await expect(sendOnce(db, ids)).resolves.toMatchObject({
+    await expect(sendOnce(db, ids, sendMock)).resolves.toMatchObject({
       status: "sent",
       threshold: 7,
-      resendId: "re_first",
+      messageId: "cf_first",
     });
-    await expect(sendOnce(db, ids)).resolves.toMatchObject({
+    await expect(sendOnce(db, ids, sendMock)).resolves.toMatchObject({
       status: "skipped",
       reason: "already sent",
       threshold: 7,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sendMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ["network errors", () => Promise.reject(new TypeError("network unavailable"))],
-    [
-      "responses without a provider id",
-      () => Promise.resolve(new Response(JSON.stringify({}), { status: 200 })),
-    ],
+    ["transport errors", () => Promise.reject(new Error("E_DAILY_LIMIT_EXCEEDED"))],
+    ["responses without a provider id", () => Promise.resolve({ messageId: "" })],
   ])("releases the claim after %s so a later sweep can retry", async (_name, failSend) => {
     const db = createTestDb();
     const ids = await seed(db);
-    const fetchMock = vi
-      .fn<typeof fetch>()
+    const sendMock = vi
+      .fn<EmailSender["send"]>()
       .mockImplementationOnce(failSend)
-      .mockResolvedValueOnce(resendOk());
-    stubResend(fetchMock);
+      .mockResolvedValueOnce({ messageId: "cf_retry" });
 
-    await expect(sendOnce(db, ids)).resolves.toMatchObject({ status: "failed", threshold: 7 });
+    await expect(sendOnce(db, ids, sendMock)).resolves.toMatchObject({
+      status: "failed",
+      threshold: 7,
+    });
 
     // The claim was released, so the retry really sends — observable in the
     // returned outcome and in a single new provider call.
-    await expect(sendOnce(db, ids)).resolves.toMatchObject({
+    await expect(sendOnce(db, ids, sendMock)).resolves.toMatchObject({
       status: "sent",
       threshold: 7,
-      resendId: "re_retry",
+      messageId: "cf_retry",
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sendMock).toHaveBeenCalledTimes(2);
 
-    await expect(sendOnce(db, ids)).resolves.toMatchObject({
+    await expect(sendOnce(db, ids, sendMock)).resolves.toMatchObject({
       status: "skipped",
       reason: "already sent",
       threshold: 7,

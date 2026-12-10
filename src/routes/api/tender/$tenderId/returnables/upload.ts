@@ -6,7 +6,7 @@ import { deleteQuietly } from "@/lib/r2-response";
 import { fetchOwnedTender } from "@/lib/ownership";
 import { asString } from "@/lib/request-utils";
 import { requireUser } from "@/lib/server-auth";
-import { updateReturnables } from "@/lib/tender-returnables";
+import { ReturnablesConflictError, updateReturnables } from "@/lib/tender-returnables";
 import { parseStringList } from "@/lib/utils";
 
 const MAX_RETURNABLE_BYTES = 10 * 1024 * 1024;
@@ -62,14 +62,25 @@ export const Route = createFileRoute("/api/tender/$tenderId/returnables/upload")
             };
             return status;
           });
-          if (!result) throw new Error("Tender no longer exists");
+          if (!result) {
+            await deleteQuietly(env.STORAGE, storageKey, "returnable");
+            return Response.json({ detail: "Tender not found" }, { status: 404 });
+          }
           if (replacedKey && replacedKey !== storageKey)
             await deleteQuietly(env.STORAGE, replacedKey, "returnable");
           return Response.json({ returnable_status: result.status });
         } catch (error) {
           await deleteQuietly(env.STORAGE, storageKey, "returnable");
-          console.error("Returnable status update failed", error);
-          return Response.json({ detail: "Returnable changed; please retry" }, { status: 409 });
+          if (error instanceof ReturnablesConflictError) {
+            return Response.json({ detail: "Returnable changed; please retry" }, { status: 409 });
+          }
+          console.error({
+            what: "returnable_upload_db_failed",
+            tenderId: params.tenderId,
+            key: storageKey,
+            error,
+          });
+          return Response.json({ detail: "Returnable could not be saved" }, { status: 500 });
         }
       },
     },

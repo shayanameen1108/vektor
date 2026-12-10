@@ -5,7 +5,7 @@ import { createDb } from "@/db";
 import { fetchOwnedTender } from "@/lib/ownership";
 import { asString } from "@/lib/request-utils";
 import { requireUser } from "@/lib/server-auth";
-import { updateReturnables } from "@/lib/tender-returnables";
+import { ReturnablesConflictError, updateReturnables } from "@/lib/tender-returnables";
 import { parseStringList } from "@/lib/utils";
 
 export const Route = createFileRoute("/api/tender/$tenderId/returnables/toggle")({
@@ -41,10 +41,15 @@ export const Route = createFileRoute("/api/tender/$tenderId/returnables/toggle")
           if (!result) return Response.json({ detail: "Tender not found" }, { status: 404 });
           return Response.json({ returnable_status: result.status });
         } catch (error) {
-          // Retry exhaustion is expected under concurrency; anything else is a
-          // real failure and must be visible in logs.
-          console.error("Failed to update returnables", error);
-          return Response.json({ detail: "Returnables changed; please retry" }, { status: 409 });
+          if (error instanceof ReturnablesConflictError) {
+            return Response.json({ detail: "Returnables changed; please retry" }, { status: 409 });
+          }
+          console.error({
+            what: "returnable_toggle_db_failed",
+            tenderId: params.tenderId,
+            error,
+          });
+          return Response.json({ detail: "Returnables could not be updated" }, { status: 500 });
         }
       },
     },

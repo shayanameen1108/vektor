@@ -1,13 +1,11 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { Database } from "@/db";
 import { user } from "@/db/schema/auth";
-import { complianceDocuments } from "@/db/schema/compliance";
 import { companies } from "@/db/schema/company";
 import { eftPayments } from "@/db/schema/eft";
-import { tenders } from "@/db/schema/tender";
+import { collectCompanyR2Keys } from "@/lib/companies.server";
 import { deleteQuietly } from "@/lib/r2-response";
-import { returnableDocKeys } from "@/lib/tender-returnables";
 
 export type DeleteUserOutcome =
   | { ok: true; email: string }
@@ -55,22 +53,7 @@ export async function deleteUserCascade(
     .where(eq(companies.userId, input.targetUserId));
   const companyIds = ownedCompanies.map((c) => c.id);
 
-  const keys: string[] = [];
-  if (companyIds.length > 0) {
-    const docs = await db
-      .select({ storageKey: complianceDocuments.storageKey })
-      .from(complianceDocuments)
-      .where(inArray(complianceDocuments.companyId, companyIds));
-    const tenderKeys = await db
-      .select({ pdfStorageKey: tenders.pdfStorageKey, returnableStatus: tenders.returnableStatus })
-      .from(tenders)
-      .where(inArray(tenders.companyId, companyIds));
-    for (const k of docs) if (k.storageKey) keys.push(k.storageKey);
-    for (const tender of tenderKeys) {
-      if (tender.pdfStorageKey) keys.push(tender.pdfStorageKey);
-      keys.push(...returnableDocKeys(tender.returnableStatus));
-    }
-  }
+  const { keys } = await collectCompanyR2Keys(db, companyIds);
   const proofs = await db
     .select({ proofPath: eftPayments.proofPath })
     .from(eftPayments)

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /** Promote a freshly created local Playwright user without exposing an HTTP privilege hook. */
@@ -12,29 +13,26 @@ export function promoteLocalUserToAdmin(email: string): void {
   if (!normalized || !normalized.includes("@")) throw new Error("A valid email is required");
   const sqlEmail = normalized.replaceAll("'", "''");
   const root = process.cwd();
-  const node = process.execPath;
-  const wrangler = resolve(root, "node_modules/.bin/wrangler");
-  // Materialize Void's Wrangler config (no root wrangler.jsonc after migration).
-  execFileSync(node, [resolve(root, "scripts/ensure-void-wrangler.mjs")], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const resources = JSON.parse(
+    readFileSync(resolve(root, "cloudflare.resources.json"), "utf8"),
+  ) as { productionD1Id: string };
+  const cf = resolve(root, "node_modules/.bin/cf");
   execFileSync(
-    wrangler,
+    cf,
     [
       "d1",
-      "execute",
-      "DB",
+      "raw",
+      resources.productionD1Id,
       "--local",
-      "-c",
-      ".void-wrangler.jsonc",
-      "--persist-to",
-      ".void",
-      "--command",
+      "--sql",
       `UPDATE user SET role = 'admin', updatedAt = unixepoch() WHERE lower(email) = '${sqlEmail}';`,
     ],
-    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, CF_SEND_TELEMETRY: "false" },
+    },
   );
 }
 

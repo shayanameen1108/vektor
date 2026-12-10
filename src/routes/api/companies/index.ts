@@ -4,8 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { createDb } from "@/db";
 import { companies } from "@/db/schema/company";
-import { companyCredits } from "@/db/schema/credits";
-import { claimPendingReferralRewards } from "@/lib/referral";
+import { createCompanyWithTrialCredits } from "@/lib/companies.server";
 import { companyInputSchema, firstIssueMessage, toApiCompany } from "@/lib/company-validation";
 import { requireUser } from "@/lib/server-auth";
 
@@ -39,50 +38,13 @@ export const Route = createFileRoute("/api/companies/")({
         if (!parsed.success) {
           return Response.json({ detail: firstIssueMessage(parsed.error) }, { status: 400 });
         }
-        const data = parsed.data;
 
-        const now = new Date();
-        const id = crypto.randomUUID();
         const db = createDb(env.DB);
-
-        // Company + trial credits in one D1 batch so a retry after a partial
-        // write cannot skip the free credits.
-        await db.batch([
-          db.insert(companies).values({
-            id,
-            userId: session.user.id,
-            companyName: data.company_name,
-            cipcNum: data.cipc_num,
-            csdMaaaNum: data.csd_maaa_num ?? null,
-            sarsTcsPin: data.sars_tcs_pin ?? null,
-            cidbCrsNum: data.cidb_crs_num ?? null,
-            bbbeeLevel: data.bbbee_level ?? null,
-            contactEmail: data.contact_email ?? null,
-            contactPhone: data.contact_phone ?? null,
-            authorisedSignatoryName: data.authorised_signatory_name ?? null,
-            authorisedSignatoryPosition: data.authorised_signatory_position ?? null,
-            bargainingCouncils: data.bargaining_councils
-              ? JSON.stringify(data.bargaining_councils)
-              : null,
-            preferredPppfaSystem: data.preferred_pppfa_system ?? null,
-            alertsEnabled: data.alerts_enabled ?? true,
-            createdAt: now,
-            updatedAt: now,
-          }),
-          db.insert(companyCredits).values({ companyId: id, credits: 5, updatedAt: now }),
-        ]);
-
-        try {
-          await claimPendingReferralRewards(
-            db,
-            { referrerUserId: session.user.id, referrerCompanyId: id },
-            env.DB,
-          );
-        } catch (error) {
-          console.error("Failed to claim pending referral rewards", error);
-        }
-
-        const created = (await db.select().from(companies).where(eq(companies.id, id)))[0]!;
+        const created = await createCompanyWithTrialCredits(
+          db,
+          { userId: session.user.id, data: parsed.data },
+          env.DB,
+        );
         return Response.json(toApiCompany(created), { status: 201 });
       },
     },

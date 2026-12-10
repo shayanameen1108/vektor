@@ -202,7 +202,7 @@ export function AppSidebar() {
     <>
       <header
         data-testid="mobile-topbar"
-        className="fixed inset-x-0 top-(--impersonation-banner-height) z-30 flex h-(--header-height) items-center justify-between border-b border-sidebar-border bg-sidebar px-4 md:hidden"
+        className="fixed inset-x-0 top-(--impersonation-banner-height) z-30 flex h-(--header-height) items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground md:hidden"
       >
         <SidebarTrigger
           data-testid="mobile-menu-open"
